@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <!-- WICHTIG: Die folgenden Tags machen die HTML-Datei zur iPad/iPhone Vollbild-App -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Notenrechner">
+    <link rel="apple-touch-icon" href="floral.png">
+    
+    <title>Notenschlüssel Rechner</title>
+    <style>
+        :root {
+            --primary-color: #6d4294;
+            --primary-light: rgba(243, 236, 250, 0.85);
+            --primary-dark: #42245c;
+            --accent-pink: #dfa6c7;
+            --text-color: #2c2235;
+            --text-muted: #6b5c75;
+            --border-color: rgba(218, 201, 232, 0.6);
+            --hover-row: rgba(109, 66, 148, 0.04);
+            --shadow-soft: 0 15px 40px rgba(71, 44, 97, 0.08), 0 4px 10px rgba(0, 0, 0, 0.02);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: '-apple-system', BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            /* Verhindert Textmarkierungen bei Touch-Bedienung (App-Feeling) */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            background-image: url('floral.png');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* Extra Padding für die Apple-Notch/Home-Indicator */
+            padding: env(safe-area-inset-top) 15px env(safe-area-inset-bottom) 15px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 720px;
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 22px;
+            padding: 22px 25px;
+            box-shadow: var(--shadow-soft);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            position: relative;
+        }
+
+        /* Erlaubt Eingabe in den Input-Feldern trotz globalem user-select: none */
+        input, select {
+            -webkit-user-select: auto;
+            user-select: auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 12px;
+            /* Schafft etwas Platz, wenn die App im Vollbild unter der iOS-Kamera-Notch sitzt */
+            margin-top: env(safe-area-inset-top);
+        }
+
+        h1 {
+            font-size: 1.4rem;
+            color: var(--primary-dark);
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            margin-bottom: 2px;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        .mode-toggle {
+            display: flex;
+            justify-content: center;
+            background: rgba(109, 66, 148, 0.06);
+            padding: 4px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(109, 66, 148, 0.03);
+        }
+
+        .toggle-btn {
+            flex: 1;
+            padding: 8px 12px;
+            border: none;
+            background: transparent;
+            color: var(--primary-color);
+            font-weight: 600;
+            font-size: 0.85rem;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .toggle-btn.active {
+            background: #ffffff;
+            color: var(--primary-dark);
+            box-shadow: 0 3px 10px rgba(109, 66, 148, 0.1);
+        }
+
+        .controls-row {
+            display: grid;
+            grid-template-columns: 1.7fr 1.3fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .input-group {
+            background: var(--primary-light);
+            padding: 10px 12px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        label {
+            display: block;
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--primary-dark);
+            margin-bottom: 4px;
+            opacity: 0.8;
+        }
+
+        input[type="number"], select {
+            width: 100%;
+            padding: 6px 10px;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            font-size: 1rem;
+            color: var(--primary-dark);
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.7);
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .table-container {
+            max-height: 62vh;
+            overflow-y: auto;
+            border-radius: 14px;
+            border: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.4);
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent-pink) transparent;
+            /* Fließendes Scrollen auf iOS */
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .table-container::-webkit-scrollbar { width: 5px; }
+        .table-container::-webkit-scrollbar-thumb { background-color: var(--accent-pink); border-radius: 10px; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            background-color: rgba(243, 236, 250, 0.95);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            color: var(--primary-dark);
+            padding: 8px 12px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        td {
+            padding: 5px 12px;
+            border-bottom: 1px solid rgba(218, 201, 232, 0.2);
+            font-size: 0.9rem;
+            color: var(--text-color);
+            vertical-align: middle;
+        }
+
+        tr:hover td { background-color: var(--hover-row); }
+
+        tr.sub-plus { background-color: rgba(109, 66, 148, 0.015); }
+        tr.sub-minus { background-color: rgba(0, 0, 0, 0.01); }
+
+        .points-col {
+            font-weight: 700;
+            color: var(--primary-dark);
+            width: 16%;
+        }
+
+        .slider-col { width: 34%; }
+        
+        .input-col { 
+            width: 14%; 
+            text-align: center;
+        }
+
+        .result-col {
+            font-family: 'SFMono-Regular', Consolas, Menlo, monospace;
+            font-size: 0.95rem;
+            text-align: right;
+            width: 18%;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        .next-col {
+            font-family: 'SFMono-Regular', Consolas, Menlo, monospace;
+            font-size: 0.85rem;
+            text-align: right;
+            width: 18%;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        
+        input[type=range]:focus { outline: none; }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: var(--primary-color);
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 1px 4px rgba(109, 66, 148, 0.2);
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            background: rgba(109, 66, 148, 0.12);
+            border-radius: 2px;
+        }
+
+        .percent-edit-input {
+            width: 100%;
+            padding: 4px 2px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            text-align: center;
+            color: var(--primary-dark);
+            background: rgba(255, 255, 255, 0.8);
+            font-weight: 600;
+        }
+
+        .percent-edit-input::-webkit-outer-spin-button,
+        .percent-edit-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .percent-edit-input[type=number] { -moz-appearance: textfield; }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px 20px;
+            color: var(--text-muted);
+            font-style: italic;
+            font-size: 0.9rem;
+        }
+
+        .reset-btn {
+            display: block;
+            width: 100%;
+            margin-top: 12px;
+            background: rgba(255, 255, 255, 0.6);
+            border: 1px dashed var(--accent-pink);
+            color: var(--primary-color);
+            padding: 8px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1>Notenschlüssel Rechner</h1>
+            <p class="subtitle" id="subtitleText">Interaktiver Schlüssel für die Oberstufe</p>
+        </div>
+
+        <div class="mode-toggle">
+            <button class="toggle-btn active" id="btnMss">Oberstufe (0-15 Pkt.)</button>
+            <button class="toggle-btn" id="btnMittelstufe">Mittelstufe (inkl. Tendenzen)</button>
+        </div>
+
+        <div class="controls-row">
+            <div class="input-group">
+                <label for="maxPoints">Maximalpunkte</label>
+                <input type="number" id="maxPoints" min="0.1" step="any" placeholder="z. B. 60" autocomplete="off">
+            </div>
+            <div class="input-group">
+                <label for="decimals">Rundung</label>
+                <select id="decimals">
+                    <option value="0">0 Dez.</option>
+                    <option value="1">1 Dez.</option>
+                    <option value="2" selected>2 Dez.</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th id="gradeHeader" style="border-radius: 14px 0 0 0;">MSS</th>
+                        <th>Regler</th>
+                        <th style="text-align: center;">%</th>
+                        <th style="text-align: right;">Punkte ab</th>
+                        <th style="text-align: right; border-radius: 0 14px 0 0;">Punkte bis</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr>
+                        <td colspan="5" class="empty-state">Bitte gib oben eine Maximalpunktzahl ein. ✿</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <button class="reset-btn" id="resetBtn" style="display: none;">Standardwerte wiederherstellen</button>
+    </div>
+
+    <script>
+        const defaultPercentsMSS = {
+            15: 95, 14: 90, 13: 85, 12: 80, 11: 75, 10: 70,
+            9: 65, 8: 60, 7: 55, 6: 50, 5: 45, 4: 40,
+            3: 33, 2: 27, 1: 20, 0: 0
+        };
+
+        const defaultPercentsMittel = {
+            "1 ": 92, "1-": 88,
+            "2+": 84, "2 ": 77, "2-": 73,
+            "3+": 69, "3 ": 61, "3-": 56,
+            "4+": 51, "4 ": 43, "4-": 37,
+            "5+": 31, "5 ": 22, "5-": 14,
+            "6+": 7,  "6 ": 0
+        };
+
+        // Speicher-Logik entfernt. Alles startet jetzt bei 0.
+        let mode = 'mss'; 
+        let percentsMSS = { ...defaultPercentsMSS };
+        let percentsMittel = { ...defaultPercentsMittel };
+        let maxPts = 0;
+        let decimals = 2;
+
+        const maxPointsInput = document.getElementById('maxPoints');
+        const decimalsSelect = document.getElementById('decimals');
+        const tableBody = document.getElementById('tableBody');
+        const resetBtn = document.getElementById('resetBtn');
+        const btnMss = document.getElementById('btnMss');
+        const btnMittelstufe = document.getElementById('btnMittelstufe');
+        const gradeHeader = document.getElementById('gradeHeader');
+        const subtitleText = document.getElementById('subtitleText');
+
+        function initializeUI() {
+            decimalsSelect.value = decimals;
+            switchMode(mode);
+        }
+
+        function switchMode(newMode) {
+            mode = newMode;
+            if (mode === 'mss') {
+                btnMss.classList.add('active');
+                btnMittelstufe.classList.remove('active');
+                gradeHeader.textContent = 'MSS';
+                subtitleText.textContent = 'Interaktiver Schlüssel für die Oberstufe';
+            } else {
+                btnMittelstufe.classList.add('active');
+                btnMss.classList.remove('active');
+                gradeHeader.textContent = 'Note';
+                subtitleText.textContent = 'Interaktiver Schlüssel für die Mittelstufe';
+            }
+            renderTable();
+        }
+
+        btnMss.addEventListener('click', () => switchMode('mss'));
+        btnMittelstufe.addEventListener('click', () => switchMode('mittelstufe'));
+
+        function renderTable() {
+            if (maxPts <= 0 || isNaN(maxPts)) {
+                tableBody.innerHTML = `<tr><td colspan="5" class="empty-state">Bitte gib eine gültige Maximalpunktzahl ein. ✿</td></tr>`;
+                resetBtn.style.display = 'none';
+                return;
+            }
+
+            resetBtn.style.display = 'block';
+            
+            if (mode === 'mss') {
+                generateMssRows();
+            } else {
+                generateMittelstufeRows();
+            }
+            
+            attachEvents();
+        }
+
+        function generateMssRows() {
+            let html = '';
+            for (let i = 15; i >= 0; i--) {
+                const requiredPts = (maxPts * percentsMSS[i]) / 100;
+                const ptsStr = requiredPts.toFixed(decimals);
+                const disabledStr = i === 0 ? 'disabled' : ''; 
+                
+                let nextPtsStr = '-';
+                if (i < 15) {
+                    const nextRequired = (maxPts * percentsMSS[i + 1]) / 100;
+                    nextPtsStr = nextRequired.toFixed(decimals);
+                }
+
+                html += createRow(i, percentsMSS[i], ptsStr, nextPtsStr, disabledStr, '');
+            }
+            tableBody.innerHTML = html;
+        }
+
+        function generateMittelstufeRows() {
+            let html = '';
+            const keys = Object.keys(percentsMittel);
+            keys.forEach((key, index) => {
+                const requiredPts = (maxPts * percentsMittel[key]) / 100;
+                const ptsStr = requiredPts.toFixed(decimals);
+                const disabledStr = key === "6 " ? 'disabled' : ''; 
+                
+                let subClass = '';
+                if (key.includes('+')) subClass = 'sub-plus';
+                if (key.includes('-')) subClass = 'sub-minus';
+
+                let nextPtsStr = '-';
+                if (index > 0) {
+                    const nextKey = keys[index - 1];
+                    const nextRequired = (maxPts * percentsMittel[nextKey]) / 100;
+                    nextPtsStr = nextRequired.toFixed(decimals);
+                }
+
+                html += createRow(key, percentsMittel[key], ptsStr, nextPtsStr, disabledStr, subClass);
+            });
+            tableBody.innerHTML = html;
+        }
+
+        function createRow(grade, percent, ptsStr, nextPtsStr, disabledStr, subClass) {
+            return `
+                <tr data-grade="${grade}" class="${subClass}">
+                    <td class="points-col">${mode === 'mss' ? grade : 'Note ' + grade}</td>
+                    <td class="slider-col">
+                        <input type="range" class="percent-slider" 
+                               min="0" max="100" step="1" 
+                               value="${percent}" ${disabledStr}>
+                    </td>
+                    <td class="input-col">
+                        <input type="number" class="percent-edit-input" 
+                               min="0" max="100" step="1" 
+                               value="${percent}" ${disabledStr}>
+                    </td>
+                    <td class="result-col">${ptsStr}</td>
+                    <td class="next-col">${nextPtsStr}</td>
+                </tr>
+            `;
+        }
+
+        function getBounds(grade) {
+            let minAllowed, maxAllowed;
+            if (mode === 'mss') {
+                minAllowed = grade === 0 ? 0 : percentsMSS[grade - 1];
+                maxAllowed = grade === 15 ? 100 : percentsMSS[grade + 1];
+            } else {
+                const keys = Object.keys(percentsMittel);
+                const idx = keys.indexOf(grade.toString());
+                minAllowed = idx === keys.length - 1 ? 0 : percentsMittel[keys[idx + 1]];
+                maxAllowed = idx === 0 ? 100 : percentsMittel[keys[idx - 1]];
+            }
+            return { minAllowed, maxAllowed };
+        }
+
+        function updateLiveCalculations() {
+            const rows = tableBody.querySelectorAll('tr');
+            if (mode === 'mss') {
+                rows.forEach(row => {
+                    const grade = parseInt(row.dataset.grade);
+                    const currentPercent = percentsMSS[grade];
+                    const requiredPts = (maxPts * currentPercent) / 100;
+                    row.querySelector('.result-col').textContent = requiredPts.toFixed(decimals);
+
+                    let nextPtsStr = '-';
+                    if (grade < 15) {
+                        const nextRequired = (maxPts * percentsMSS[grade + 1]) / 100;
+                        nextPtsStr = nextRequired.toFixed(decimals);
+                    }
+                    row.querySelector('.next-col').textContent = nextPtsStr;
+                });
+            } else {
+                const keys = Object.keys(percentsMittel);
+                rows.forEach((row, index) => {
+                    const grade = row.dataset.grade;
+                    const currentPercent = percentsMittel[grade];
+                    const requiredPts = (maxPts * currentPercent) / 100;
+                    row.querySelector('.result-col').textContent = requiredPts.toFixed(decimals);
+
+                    let nextPtsStr = '-';
+                    if (index > 0) {
+                        const nextKey = keys[index - 1];
+                        const nextRequired = (maxPts * percentsMittel[nextKey]) / 100;
+                        nextPtsStr = nextRequired.toFixed(decimals);
+                    }
+                    row.querySelector('.next-col').textContent = nextPtsStr;
+                });
+            }
+        }
+
+        function attachEvents() {
+            const rows = tableBody.querySelectorAll('tr');
+            
+            rows.forEach(row => {
+                const grade = row.dataset.grade;
+                const slider = row.querySelector('.percent-slider');
+                const numInput = row.querySelector('.percent-edit-input');
+
+                if(!slider || !numInput) return;
+
+                slider.addEventListener('input', (e) => {
+                    let val = parseInt(e.target.value);
+                    const { minAllowed, maxAllowed } = getBounds(grade);
+                    
+                    if (val < minAllowed) val = minAllowed;
+                    if (val > maxAllowed) val = maxAllowed;
+                    
+                    e.target.value = val;
+                    numInput.value = val;
+                    
+                    if (mode === 'mss') {
+                        percentsMSS[grade] = val;
+                    } else {
+                        percentsMittel[grade] = val;
+                    }
+                    updateLiveCalculations();
+                });
+
+                numInput.addEventListener('input', (e) => {
+                    let val = parseInt(e.target.value);
+                    if (isNaN(val)) return;
+                    
+                    if (val < 0) val = 0;
+                    if (val > 100) val = 100;
+                    
+                    slider.value = val;
+                    
+                    if (mode === 'mss') {
+                        percentsMSS[grade] = val;
+                    } else {
+                        percentsMittel[grade] = val;
+                    }
+                    updateLiveCalculations();
+                });
+
+                numInput.addEventListener('blur', (e) => {
+                    let val = parseInt(e.target.value);
+                    if (isNaN(val)) val = 0;
+                    
+                    const { minAllowed, maxAllowed } = getBounds(grade);
+                    
+                    if (val < minAllowed) val = minAllowed;
+                    if (val > maxAllowed) val = maxAllowed;
+                    
+                    e.target.value = val;
+                    slider.value = val;
+                    
+                    if (mode === 'mss') {
+                        percentsMSS[grade] = val;
+                    } else {
+                        percentsMittel[grade] = val;
+                    }
+                    updateLiveCalculations();
+                });
+            });
+        }
+
+        maxPointsInput.addEventListener('input', (e) => {
+            maxPts = parseFloat(e.target.value);
+            renderTable();
+        });
+
+        decimalsSelect.addEventListener('change', (e) => {
+            decimals = parseInt(e.target.value);
+            renderTable();
+        });
+
+        resetBtn.addEventListener('click', () => {
+            if (mode === 'mss') {
+                percentsMSS = { ...defaultPercentsMSS };
+            } else {
+                percentsMittel = { ...defaultPercentsMittel };
+            }
+            renderTable();
+        });
+
+        initializeUI();
+    </script>
+</body>
+</html>
